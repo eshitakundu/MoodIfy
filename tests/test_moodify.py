@@ -12,13 +12,18 @@ from moodify.moderation import Moderator
 from moodify.matcher import best_capsule
 from moodify.moods import LIFT, MOODS
 from moodify.reader import LexiconReader, LLMReader, in_crisis
-from moodify.store import SEED_FILE, Store
+from moodify.local_db import SEED_FILE, connect, open_db
+from moodify.store import Store
+
+
+async def no_info(link):
+    return LinkInfo(None, None, None)
 
 
 @pytest.fixture()
 def client(tmp_path):
     return TestClient(create_app(str(tmp_path / "test.db"), reader=LLMReader(api_key=""),
-                                 moderator=Moderator(api_key=""), link_lookup=lambda link: LinkInfo(None, None, None)))
+                                 moderator=Moderator(api_key=""), link_lookup=no_info))
 
 
 def fake_llm(content: str | None = None, status: int = 200) -> LLMReader:
@@ -46,9 +51,9 @@ def test_every_lift_target_is_a_known_mood():
 
 def test_store_seeds_once_and_labels_starters(tmp_path):
     path = tmp_path / "s.db"
-    Store(path)
-    store = Store(path)  # second open must not seed again
-    capsules = store.all()
+    open_db(path)
+    store = Store(open_db(path))  # second open must not seed again
+    capsules = asyncio.run(store.all())
     assert len(capsules) == 200
     assert {c.source for c in capsules} == {"starter"}
     assert {c.author for c in capsules} == {"MoodIfy starter set"}
@@ -56,10 +61,10 @@ def test_store_seeds_once_and_labels_starters(tmp_path):
 
 def test_new_starters_reach_an_existing_database(tmp_path):
     path = tmp_path / "old.db"
-    store = Store(path)
-    with store._connect() as con:  # simulate a database seeded before the set grew
+    open_db(path)
+    with connect(path) as con:  # simulate a database seeded before the set grew
         con.execute("delete from capsules where id > 50")
-    assert len(Store(path).all()) == 200
+    assert len(asyncio.run(Store(open_db(path)).all())) == 200
 
 
 # --- mood reading ----------------------------------------------------------
@@ -112,13 +117,13 @@ def test_crisis_phrases_are_detected():
 # --- matching --------------------------------------------------------------
 
 def test_matcher_prefers_capsules_whose_note_fits_the_text(tmp_path):
-    capsules = Store(tmp_path / "m.db").all("anxious")
+    capsules = asyncio.run(Store(open_db(tmp_path / "m.db")).all("anxious"))
     capsule = best_capsule("can't sleep, mind racing at 2am", capsules, seen=set())
     assert capsule.song == "Breathe (2 AM)"
 
 
 def test_matcher_skips_seen_capsules_until_pool_runs_out(tmp_path):
-    capsules = Store(tmp_path / "m.db").all("calm")
+    capsules = asyncio.run(Store(open_db(tmp_path / "m.db")).all("calm"))
     seen = {c.id for c in capsules[:-1]}
     assert best_capsule("anything", capsules, seen).id == capsules[-1].id
     assert best_capsule("anything", capsules, {c.id for c in capsules}) is not None

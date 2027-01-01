@@ -90,7 +90,7 @@ Optional: set `OPENROUTER_API_KEY` (free at openrouter.ai) to use the LLM reader
 
 ## Deployment
 
-The site runs on a Cloudflare Python Worker. The same FastAPI app serves `/api/*` through the Worker's ASGI bridge, Workers Assets serve the page in `web/`, and songs live in D1. Locally the app uses SQLite instead; both stores expose the same methods (`src/worker.py` has the D1 one).
+The site runs on a Cloudflare Python Worker. The same FastAPI app serves `/api/*` through the Worker's ASGI bridge, Workers Assets serve the page in `web/`, and songs live in D1. Locally the app uses SQLite instead; the queries are written once, in `src/moodify/store.py`, and run on either.
 
 ```bash
 npx wrangler d1 create moodify                         # put the id in wrangler.jsonc

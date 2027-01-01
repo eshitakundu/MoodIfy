@@ -13,7 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
-from moodify.store import SEED_FILE, STARTER_AUTHOR, now  # noqa: E402
+from moodify.local_db import SEED_FILE, STARTER_AUTHOR  # noqa: E402
+from moodify.store import now  # noqa: E402
 
 MIGRATIONS = ROOT / "migrations"
 
